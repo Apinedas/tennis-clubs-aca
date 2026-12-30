@@ -89,7 +89,14 @@ def register_error_handlers(app: FastAPI) -> None:
             return _json(405, "method_not_allowed", "Método no permitido.")
         return _json(exc.status_code, "http_error", "Solicitud no válida.")
 
-    @app.exception_handler(Exception)
-    async def _unhandled(_: Request, exc: Exception):
-        logger.exception("Error no controlado", exc_info=exc)
-        return _json(500, "internal_error", ApiError.default_message)
+    # Los errores no controlados se atrapan en un middleware (no con
+    # exception_handler(Exception)): Starlette responde el 500 pero RELANZA la
+    # excepción, y uvicorn cierra la conexión keep-alive, lo que hace fallar
+    # (ReadError) la siguiente petición de un cliente que la reutiliza.
+    @app.middleware("http")
+    async def _catch_unhandled(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            logger.exception("Error no controlado", exc_info=exc)
+            return _json(500, "internal_error", ApiError.default_message)

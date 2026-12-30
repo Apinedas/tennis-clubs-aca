@@ -29,6 +29,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Orden: register_error_handlers añade el middleware de 500 PRIMERO (queda
+    # dentro de CORS), así el 500 también lleva las cabeceras CORS.
+    register_error_handlers(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -36,7 +39,6 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
         allow_credentials=False,  # el token va en el header, no en cookies
     )
-    register_error_handlers(app)
 
     app.include_router(health.router)
     app.include_router(courts.router)

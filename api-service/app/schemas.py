@@ -7,7 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 Surface = Literal["clay", "hard", "grass", "carpet", "other"]
 Category = Literal["member", "non_member"]
+# Entrada: lo que hoy ofrece el formulario de tarifas. Salida: todo el enum
+# booking_type, porque las migraciones de Cursos y Torneos le agregaron valores
+# ('course', 'tournament') y una tarifa existente puede tenerlos.
 Service = Literal["singles", "doubles", "lesson"]
+BookingType = Literal["singles", "doubles", "lesson", "course", "tournament"]
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
@@ -160,7 +164,7 @@ class RateOut(BaseModel):
     court_id: UUID | None = None
     name: str
     category: Category | None = None
-    service: Service | None = None
+    service: BookingType | None = None
     surface: Surface | None = None
     start_time: str
     end_time: str
@@ -180,7 +184,7 @@ class Policy(BaseModel):
 class MyBooking(BaseModel):
     id: UUID
     kind: Literal["court", "lesson"]
-    type: Literal["singles", "doubles", "lesson"]
+    type: BookingType
     status: str
     starts_at: datetime
     ends_at: datetime

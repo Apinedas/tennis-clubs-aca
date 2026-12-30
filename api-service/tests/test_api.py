@@ -186,6 +186,15 @@ def test_patch_tarifa_valida_el_resultado_final(client, fake, admin):
     assert r.status_code == 200 and r.json()["court_id"] is None and r.json()["surface"] == "clay"
 
 
+def test_listar_tarifas_con_service_de_cursos_y_torneos(client, fake, admin):
+    # Hallazgo contra el Supabase real: booking_type también tiene 'course' y 'tournament'.
+    fake.add_rate(name="Cursos", service="course")
+    fake.add_rate(name="Torneos", service="tournament")
+    r = client.get(RATES, headers=admin)
+    assert r.status_code == 200
+    assert {x["service"] for x in r.json()} == {"course", "tournament"}
+
+
 def test_403_alumno_no_puede_editar_ni_borrar_tarifa(client, fake, student):
     rate = fake.add_rate()
     assert_error(client.patch(f"{RATES}/{rate['id']}", json={"price_amount": 1}, headers=student), 403, "forbidden")
@@ -281,3 +290,10 @@ def test_la_api_ignora_la_secret_key_aunque_este_en_el_entorno(monkeypatch):
     settings = Settings()
     assert not any("secret" in name for name in Settings.model_fields)
     assert "sb_secret_no_debe_cargarse" not in settings.model_dump_json()
+
+
+def test_500_lleva_cabeceras_cors(client, fake, admin):
+    fake._rest = lambda *a, **k: httpx.Response(500, json={"code": "XX000", "message": "x"})
+    r = client.get(COURTS, headers={**admin, "Origin": "http://localhost:3000"})
+    assert_error(r, 500, "internal_error")
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { LessonStatusBadge } from "@/components/lesson-status-badge";
 import { PaymentStatusBadge } from "@/components/payment-status-badge";
+import { ApiNotice } from "@/components/api-notice";
+import { apiServer } from "@/lib/api/server";
+import type { MyBookings } from "@/lib/api/types";
 import { requireArea } from "@/lib/auth/dal";
 import { formatLocalTime } from "@/lib/slot-scheduling";
-import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/database.types";
 import { CancelReservationButton } from "./reservation-actions";
 import { PaymentProofUpload } from "./payment-proof-upload";
@@ -29,53 +31,39 @@ export default async function ReservationsPage({
 }: PageProps<"/student/reservations">) {
   const session = await requireArea("student");
   const clubId = session.context.clubId as string;
-  const supabase = await createClient();
 
   const params = await searchParams;
   const tab = params.tab === "history" ? "history" : "upcoming";
 
-  const [{ data: lessons }, { data: general }, { data: policy }, { data: club }] =
-    await Promise.all([
-      supabase.rpc("list_my_lessons", { p_club: clubId }),
-      supabase
-        .from("booking")
-        .select(
-          "id, status, starts_at, ends_at, type, court:court(name), payment_status, payment_rejection_note",
-        )
-        .eq("club_id", clubId)
-        .eq("person_id", session.userId)
-        .in("type", ["singles", "doubles"]),
-      supabase.from("booking_policy").select("*").eq("club_id", clubId).single(),
-      supabase.from("club").select("timezone").eq("id", clubId).single(),
-    ]);
+  // Reservas de cancha y clases, política y zona horaria: todo en una llamada
+  // a la API (sin caché, para que cancelar se vea de inmediato).
+  const result = await apiServer<MyBookings>(`/api/v1/clubs/${clubId}/bookings/me`);
 
-  const timeZone = club?.timezone ?? "America/Bogota";
+  if (!result.ok) {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-headline-lg text-on-surface">Mis reservas</h1>
+        <ApiNotice failure={result} fallback="No pudimos cargar tus reservas." />
+      </div>
+    );
+  }
 
-  const lessonRows: Reservation[] = (lessons ?? [])
-    .filter((l) => l.viewer_role === "student")
-    .map((l) => ({
-      id: l.id,
-      status: l.status,
-      startsAt: l.starts_at,
-      endsAt: l.ends_at,
-      title: `Clase con ${l.counterpart_name}`,
-      subtitle: l.court_name,
-      paymentStatus: l.payment_status,
-      paymentRejectionNote: l.payment_rejection_note,
-    }));
+  const { policy, timezone: timeZone } = result.data;
 
-  const courtRows: Reservation[] = (general ?? []).map((b) => ({
+  const all: Reservation[] = result.data.items.map((b) => ({
     id: b.id,
     status: b.status,
     startsAt: b.starts_at,
     endsAt: b.ends_at,
-    title: `${b.court?.name ?? "Cancha"} · ${b.type === "singles" ? "Sencillos" : "Dobles"}`,
-    subtitle: "",
+    title:
+      b.kind === "lesson"
+        ? `Clase con ${b.counterpart_name}`
+        : `${b.court_name ?? "Cancha"} · ${b.type === "singles" ? "Sencillos" : "Dobles"}`,
+    subtitle: b.kind === "lesson" ? (b.court_name ?? "") : "",
     paymentStatus: b.payment_status,
     paymentRejectionNote: b.payment_rejection_note,
   }));
 
-  const all = [...lessonRows, ...courtRows];
   const now = new Date();
   const isUpcoming = (r: Reservation) =>
     (r.status === "pending" || r.status === "confirmed") && new Date(r.startsAt) >= now;
@@ -166,7 +154,7 @@ export default async function ReservationsPage({
                   {tab === "upcoming" &&
                     (policy?.self_cancel_allowed ? (
                       <div className="flex flex-col items-end gap-1">
-                        <CancelReservationButton bookingId={r.id} />
+                        <CancelReservationButton bookingId={r.id} clubId={clubId} />
                         {lateForFreeCancel && (
                           <span className="max-w-[180px] text-right text-label-xs text-on-surface-variant">
                             Fuera del plazo de cancelación sin recargo

@@ -195,6 +195,19 @@ def test_listar_tarifas_con_service_de_cursos_y_torneos(client, fake, admin):
     assert {x["service"] for x in r.json()} == {"course", "tournament"}
 
 
+def test_editar_tarifa_de_curso_conserva_service(client, fake, admin):
+    rate = fake.add_rate(service="course")
+    # Activar/desactivar: PATCH parcial, no toca service.
+    r = client.patch(f"{RATES}/{rate['id']}", json={"active": False}, headers=admin)
+    assert r.status_code == 200 and r.json()["service"] == "course" and r.json()["active"] is False
+    # Editar enviando el registro completo, con service 'tournament' explícito.
+    r = client.patch(
+        f"{RATES}/{rate['id']}", json={**NEW_RATE, "service": "tournament", "court_id": None, "surface": None}, headers=admin
+    )
+    assert r.status_code == 200 and r.json()["service"] == "tournament"
+    assert_error(client.patch(f"{RATES}/{rate['id']}", json={"service": "otro"}, headers=admin), 400, "validation_error")
+
+
 def test_403_alumno_no_puede_editar_ni_borrar_tarifa(client, fake, student):
     rate = fake.add_rate()
     assert_error(client.patch(f"{RATES}/{rate['id']}", json={"price_amount": 1}, headers=student), 403, "forbidden")

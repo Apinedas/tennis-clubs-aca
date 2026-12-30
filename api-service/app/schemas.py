@@ -7,11 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 Surface = Literal["clay", "hard", "grass", "carpet", "other"]
 Category = Literal["member", "non_member"]
-# Entrada: lo que hoy ofrece el formulario de tarifas. Salida: todo el enum
-# booking_type, porque las migraciones de Cursos y Torneos le agregaron valores
-# ('course', 'tournament') y una tarifa existente puede tenerlos.
-Service = Literal["singles", "doubles", "lesson"]
+# booking_type completo: las migraciones de Cursos y Torneos le agregaron
+# 'course' y 'tournament', y el selector de tarifas ya los ofrece. La entrada
+# los acepta para poder editar una tarifa con ese service sin perderlo.
 BookingType = Literal["singles", "doubles", "lesson", "course", "tournament"]
+Service = BookingType
 
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 

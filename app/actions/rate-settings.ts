@@ -1,12 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { errorMessage } from "@/lib/api/messages";
+import { apiServer } from "@/lib/api/server";
+import type { Rate } from "@/lib/api/types";
 import { requireArea } from "@/lib/auth/dal";
-import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "./auth";
 
+// Los datos van por la API REST (api-service), no directo a Supabase.
+const ratesPath = (clubId: string) => `/api/v1/clubs/${clubId}/rates`;
+const ratePath = (clubId: string, rateId: string) =>
+  `${ratesPath(clubId)}/${encodeURIComponent(rateId)}`;
+
 const CATEGORIES = new Set(["", "member", "non_member"]);
-const SERVICES = new Set(["", "singles", "doubles", "lesson"]);
+// Los mismos valores que ofrece el selector de la pantalla (SERVICE_OPTIONS):
+// una tarifa con service 'course' o 'tournament' debe poder editarse sin perderlo.
+const SERVICES = new Set(["", "singles", "doubles", "lesson", "course", "tournament"]);
 const SURFACES = new Set(["clay", "hard", "grass", "carpet", "other"]);
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -39,12 +48,12 @@ function parseRateFields(formData: FormData) {
   };
 }
 
-async function validateAndBuildRow(
+function validateAndBuildRow(
   fields: ReturnType<typeof parseRateFields>["fields"],
   weekdays: number[],
-  clubId: string,
 ) {
   if (fields.name.length < 2) return { error: "Ingresa un nombre para la tarifa." };
+  if (fields.name.length > 120) return { error: "El nombre no puede pasar de 120 caracteres." };
   if (fields.assignment === "court" && !fields.court_id) {
     return { error: "Elige una cancha." };
   }
@@ -68,20 +77,15 @@ async function validateAndBuildRow(
   }
 
   return {
+    // El club va en la URL, no en el cuerpo. Se envía siempre el registro
+    // completo (con court_id/surface en null cuando no aplican) para que
+    // cambiar el tipo de asignación limpie el campo anterior.
     row: {
-      club_id: clubId,
       name: fields.name,
       court_id: fields.assignment === "court" ? fields.court_id : null,
-      surface:
-        fields.assignment === "surface"
-          ? (fields.surface as "clay" | "hard" | "grass" | "carpet" | "other")
-          : null,
-      category: (fields.category || null) as "member" | "non_member" | null,
-      service: (fields.service || null) as
-        | "singles"
-        | "doubles"
-        | "lesson"
-        | null,
+      surface: fields.assignment === "surface" ? fields.surface : null,
+      category: fields.category || null,
+      service: fields.service || null,
       start_time: fields.start_time,
       end_time: fields.end_time,
       weekdays,
@@ -98,12 +102,13 @@ export async function createRate(
   const clubId = context.clubId as string;
   const { fields, weekdays } = parseRateFields(formData);
 
-  const result = await validateAndBuildRow(fields, weekdays, clubId);
+  const result = validateAndBuildRow(fields, weekdays);
   if ("error" in result) return { error: result.error, fields };
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("rate").insert(result.row);
-  if (error) return { error: "No pudimos crear la tarifa.", fields };
+  const created = await apiServer<Rate>(ratesPath(clubId), { method: "POST", body: result.row });
+  if (!created.ok) {
+    return { error: errorMessage(created, { fallback: "No pudimos crear la tarifa." }), fields };
+  }
 
   revalidatePath("/admin/settings/rates");
   return { message: "Tarifa creada." };
@@ -120,16 +125,19 @@ export async function updateRate(
 
   if (!rateId) return { error: "Tarifa inválida." };
 
-  const result = await validateAndBuildRow(fields, weekdays, clubId);
+  const result = validateAndBuildRow(fields, weekdays);
   if ("error" in result) return { error: result.error, fields };
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("rate")
-    .update(result.row)
-    .eq("id", rateId)
-    .eq("club_id", clubId);
-  if (error) return { error: "No pudimos guardar los cambios.", fields };
+  const updated = await apiServer<Rate>(ratePath(clubId, rateId), {
+    method: "PATCH",
+    body: result.row,
+  });
+  if (!updated.ok) {
+    return {
+      error: errorMessage(updated, { fallback: "No pudimos guardar los cambios." }),
+      fields,
+    };
+  }
 
   revalidatePath("/admin/settings/rates");
   return { message: "Cambios guardados." };
@@ -144,14 +152,18 @@ export async function toggleRateActive(
   const rateId = text(formData, "rate_id");
   const active = text(formData, "active") === "true";
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("rate")
-    .update({ active })
-    .eq("id", rateId)
-    .eq("club_id", clubId);
+  if (!rateId) return { error: "Tarifa inválida." };
 
-  if (error) return { error: "No pudimos cambiar el estado de la tarifa." };
+  // PATCH parcial: solo `active`, así el resto (incluido service) no se toca.
+  const result = await apiServer<Rate>(ratePath(clubId, rateId), {
+    method: "PATCH",
+    body: { active },
+  });
+  if (!result.ok) {
+    return {
+      error: errorMessage(result, { fallback: "No pudimos cambiar el estado de la tarifa." }),
+    };
+  }
 
   revalidatePath("/admin/settings/rates");
   return undefined;
@@ -165,14 +177,12 @@ export async function deleteRate(
   const clubId = context.clubId as string;
   const rateId = text(formData, "rate_id");
 
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("rate")
-    .delete()
-    .eq("id", rateId)
-    .eq("club_id", clubId);
+  if (!rateId) return { error: "Tarifa inválida." };
 
-  if (error) return { error: "No pudimos eliminar la tarifa." };
+  const result = await apiServer<void>(ratePath(clubId, rateId), { method: "DELETE" });
+  if (!result.ok) {
+    return { error: errorMessage(result, { fallback: "No pudimos eliminar la tarifa." }) };
+  }
 
   revalidatePath("/admin/settings/rates");
   return undefined;

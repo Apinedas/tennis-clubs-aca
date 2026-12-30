@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { callApi } from "./client.ts";
+import { API_TIMEOUT_MS, callApi } from "./client.ts";
 
 const BASE = "https://api.example.run.app";
 
@@ -13,6 +13,19 @@ function respond(status: number, body?: unknown, raw?: string) {
 }
 
 describe("callApi", () => {
+  it("el timeout por defecto tolera un arranque en frío de Cloud Run (>= 15 s)", () => {
+    assert.ok(API_TIMEOUT_MS >= 15_000);
+  });
+
+  it("una respuesta lenta (arranque en frío) dentro del timeout sí se acepta", async () => {
+    const slow = (async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const r = await callApi({ baseUrl: BASE, token: "t", path: "/health", fetchImpl: slow });
+    assert.equal(r.ok, true);
+  });
+
   it("envía el token Bearer, el método y el cuerpo JSON", async () => {
     let seen: { url: string; init: RequestInit } | undefined;
     const fetchImpl = (async (url: string, init: RequestInit) => {

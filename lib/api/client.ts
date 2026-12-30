@@ -25,7 +25,11 @@ export type CallApiOptions = {
   timeoutMs?: number;
 };
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+// Con min-instances 0, la primera petición tras un rato inactivo paga el
+// arranque en frío de Cloud Run (contenedor + Python + llamadas a Supabase).
+// 15 s deja un margen amplio sobre los pocos segundos esperados; no bajarlo sin
+// leer docs/despliegue-cloud-run.md ("Arranque en frío y timeout").
+export const API_TIMEOUT_MS = 15_000;
 
 function failure(status: number, code: string): ApiFailure {
   return { ok: false, status, code };
@@ -49,7 +53,7 @@ export async function callApi<T>(opts: CallApiOptions): Promise<ApiResult<T>> {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? API_TIMEOUT_MS),
     });
   } catch {
     // API caída, DNS, timeout, o bloqueo de CORS en el navegador.

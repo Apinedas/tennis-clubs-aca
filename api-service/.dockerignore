@@ -1,0 +1,20 @@
+# Nada de secretos ni credenciales de prueba en la imagen.
+.env
+.env.*
+!.env.example
+
+# Entorno y cachés locales
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# No hacen falta en producción
+tests/
+scripts/
+requirements-dev.txt
+pytest.ini
+Dockerfile
+.dockerignore
+.gitignore
+.git/

@@ -66,9 +66,9 @@ async function membership(personId, clubId, roles, extra = {}) {
 
 // ---------------------------------------------------------------------------
 
-const { data: club } = await admin.from("club").select("id, timezone").eq("slug", "el-rodadero-tenis").single();
+const { data: club } = await admin.from("club").select("id, timezone").eq("slug", "el-rodadero").single();
 if (!club) {
-  console.error("No encontré el club el-rodadero-tenis — corre primero scripts/seed-dev.mjs");
+  console.error("No encontré el club el-rodadero — corre primero scripts/seed-dev.mjs");
   process.exit(1);
 }
 const clubId = club.id;

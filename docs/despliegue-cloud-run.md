@@ -3,12 +3,16 @@
 Guía paso a paso para publicar `api-service` como servicio **`tennis-api`** en el
 proyecto **`tennis-clubs-aca`**, región **`us-central1`**, desde Cloud Shell.
 
-> **Estado de verificación.** Los archivos `api-service/Dockerfile` y
-> `.dockerignore` están escritos, pero **la imagen no se ha construido** (no había
-> Docker en la máquina donde se prepararon) y **los comandos de `gcloud` no se han
-> ejecutado**. Lo único comprobado es el comando de arranque (`uvicorn` con
-> `$PORT`) en un entorno Python limpio. Cada paso de abajo tiene un "Comprueba"
-> para que lo verifiques tú al ejecutarlo.
+> **Estado.** Esta guía se ejecutó de verdad: la API quedó desplegada en
+> `https://tennis-api-404405927970.us-central1.run.app` y el sitio de Vercel
+> (`https://tennis-clubs-aca.vercel.app`) la consume. Para que el despliegue
+> funcionara hubo que añadir un permiso que la guía original no incluía: ver
+> [Problemas encontrados](#problemas-encontrados-en-el-despliegue-real). Lo que
+> **no** se ha medido todavía es el arranque en frío real (ver más abajo).
+>
+> Quien redacta esta guía no ejecutó `gcloud`: los pasos los corrió el dueño del
+> proyecto. Lo que se verificó desde aquí es la API ya desplegada, con
+> [Newman y `live_check.py`](./matriz-pruebas.md).
 
 ## Orden de trabajo
 
@@ -48,7 +52,21 @@ gcloud services enable \
   artifactregistry.googleapis.com
 ```
 
-**Comprueba:** `gcloud config get-value project` imprime `tennis-clubs-aca`.
+Concede a la cuenta de servicio de Compute Engine el rol **`roles/run.builder`**.
+`gcloud run deploy --source` construye la imagen con esa cuenta, y sin el rol el
+despliegue falla por permisos (es lo que ocurrió en el despliegue real):
+
+```bash
+PROJECT_NUMBER=$(gcloud projects describe tennis-clubs-aca --format 'value(projectNumber)')
+
+gcloud projects add-iam-policy-binding tennis-clubs-aca \
+  --member "serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" \
+  --role "roles/run.builder"
+```
+
+**Comprueba:** `gcloud config get-value project` imprime `tennis-clubs-aca`, y el
+rol aparece en IAM (Consola → IAM y administración → IAM) para la cuenta
+`…-compute@developer.gserviceaccount.com`.
 
 ## 2. Clonar la rama
 
@@ -237,15 +255,33 @@ Solo cuando 4 y 5 estén bien: abre un _pull request_ `feat/api-service → main
 debe pasar el CORS) y revisa en la pestaña **Network** que la petición a Cloud Run
 responde con `access-control-allow-origin`.
 
+## Problemas encontrados en el despliegue real
+
+| # | Síntoma | Causa | Solución |
+|---|---|---|---|
+| 1 | El despliegue desde el código fuente (`gcloud run deploy --source ./api-service`) falló por permisos | A la **cuenta de servicio de Compute Engine** (`<número-de-proyecto>-compute@developer.gserviceaccount.com`) le faltaba el rol **`roles/run.builder`**. Es la cuenta con la que se construye y despliega desde el código fuente | `gcloud projects add-iam-policy-binding tennis-clubs-aca --member "serviceAccount:<número-de-proyecto>-compute@developer.gserviceaccount.com" --role "roles/run.builder"` (comando completo en el paso 1) y repetir el `gcloud run deploy` |
+
+Después de conceder el rol, el mismo comando del paso 3 completó el despliegue. El
+mensaje de error textual no quedó registrado en esta guía: si vuelve a aparecer,
+pégalo aquí.
+
+Otros fallos posibles que **no** ocurrieron pero conviene reconocer:
+
+- `--allow-unauthenticated` rechazado por una política de la organización (paso 3).
+- Las variables `NEXT_PUBLIC_` no surten efecto sin un nuevo _build_ (paso 5.3).
+- «Cancelar reserva» falla por CORS en un _preview_ de Vercel (paso 5).
+
 ## Arranque en frío y timeout
 
 Con `min-instances 0`, tras unos minutos sin tráfico Cloud Run apaga la instancia.
 La siguiente petición espera a que arranque el contenedor, Python importe FastAPI
 y se hagan las llamadas a Supabase.
 
-- **Lo medido (local):** el proceso de la API queda listo en ~0,5 s en un entorno
-  limpio. En Cloud Run se suma el arranque del contenedor; **no se ha medido en la
-  nube**. Mídelo tú (abajo).
+- **Lo medido:** en local el proceso queda listo en ~0,5 s en un entorno limpio. En
+  Cloud Run, con la instancia ya activa, `GET /health` tarda ~0,26 s desde la máquina
+  de desarrollo y una corrida completa de Newman (27 peticiones) dura 4,8 s. **El
+  arranque en frío real no se ha medido**: esas mediciones fueron en caliente.
+  Mídelo tú (abajo) y anótalo en la [matriz de pruebas](./matriz-pruebas.md).
 - **Timeout del frontend:** `API_TIMEOUT_MS` = **15 s** en
   [`lib/api/client.ts`](../lib/api/client.ts), tanto en lecturas del servidor como
   en "Cancelar reserva" del navegador. Se espera que el primer acceso tarde del
@@ -344,6 +380,10 @@ gcloud projects delete tennis-clubs-aca
 ```
 
 ## Capturas de evidencia
+
+Las salidas de consola de las pruebas ya están guardadas en
+[`evidencia/`](./evidencia/) (PyTest, `live_check.py` y Newman, local y nube). Las
+capturas de pantalla de esta tabla son las que **faltan** por tomar.
 
 Toma estas capturas, con la URL o el nombre del servicio visibles. **Tapa los
 valores** de las variables aunque la publishable key no sea secreta, y nunca

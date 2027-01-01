@@ -1,0 +1,48 @@
+# live_check.py contra la API local (Supabase real)
+# Fecha: 2027-01-01
+# Comando: api-service/.venv/bin/python api-service/scripts/live_check.py
+# (ref del proyecto de Supabase enmascarado como <ref>; sin tokens ni credenciales)
+
+| ID | Caso | Esperado | Obtenido | Resultado |
+|---|---|---|---|---|
+| G1 | GET /health sin token | 200 | 200 | OK |
+| G2 | Listar canchas sin token | 401 unauthorized | 401 | OK |
+| G3 | Listar canchas con token falso (Auth real) | 401 unauthorized | 401 | OK |
+| A1 | Admin crea cancha | 201 | 201 | OK |
+| A2 | Admin lee cancha por id | 200 | 200 | OK |
+| A3 | Admin lista canchas (incluye la creada) | 200 | 200 | OK |
+| A4 | Admin PATCH parcial de cancha | 200 | 200 | OK |
+| A5 | Cancha duplicada (mismo nombre en el club) | 409 conflict | 409 | OK |
+| A6 | PATCH de cancha inexistente | 404 not_found | 404 | OK |
+| A7 | Cancha con nombre vacío y superficie inválida | 400 validation_error | 400 | OK |
+| A8 | Admin crea tarifa asignada a la cancha | 201 | 201 | OK |
+| A9 | Admin lee tarifa por id | 200 | 200 | OK |
+| A10 | Admin PATCH parcial de tarifa | 200 | 200 | OK |
+| A11 | PATCH tarifa: surface sobre una con court_id (resultado final inválido) | 400 validation_error | 400 | OK |
+| A12 | Tarifa con cancha inexistente | 400 validation_error | 400 | OK |
+| A13 | Tarifa con horas invertidas | 400 validation_error | 400 | OK |
+| A14 | Borrar cancha que tiene tarifa asociada | 409 conflict | 409 | OK |
+| S1 | Alumno lista canchas | 200 | 200 | OK |
+| S2 | Alumno crea cancha | 403 forbidden | 403 | OK |
+| S3 | Alumno edita cancha existente (RLS: 0 filas) | 403 forbidden | 403 | OK |
+| S4 | Alumno borra cancha existente (RLS: 0 filas) | 403 forbidden | 403 | OK |
+| S5 | La cancha sigue intacta tras los intentos del alumno | 200 | 200 | OK |
+| S6 | Alumno edita tarifa (RLS: 0 filas) | 403 forbidden | 403 | OK |
+| S7 | Alumno borra tarifa (RLS: 0 filas) | 403 forbidden | 403 | OK |
+| S8 | La tarifa sigue intacta | 200 | 200 | OK |
+| B1 | GET /bookings/me (estado inicial) | 200 | 200 | OK |
+| B2 | Preparación: alumno crea reserva de court (directo en Supabase) | 201 | 201 | OK |
+| B3 | Preparación: admin crea a nombre del alumno reserva de lesson (directo en Supabase) | 201 | 201 | OK |
+| B4-court | /bookings/me incluye la reserva de court | kind=court | court | OK |
+| B4-lesson | /bookings/me incluye la reserva de lesson | kind=lesson | lesson | OK |
+| B5 | /bookings/me trae policy y timezone | policy{cancellation_hours,self_cancel_allowed} + timezone | policy=sí, timezone=America/Bogota | OK |
+| B6 | Cancelar una reserva con club_id de otro club (URL) | 404 not_found | 404 | OK |
+| B7 | Cancelar una reserva inexistente | 404 not_found | 404 | OK |
+| B8 | Cancelar sin token | 401 unauthorized | 401 | OK |
+| B9-court | Alumno cancela su reserva de court | 200 | 200 | OK |
+| B9-lesson | Alumno cancela su reserva de lesson | 200 | 200 | OK |
+| B10-court | /bookings/me muestra la court como cancelada | cancelled | cancelled | OK |
+| B10-lesson | /bookings/me muestra la lesson como cancelada | cancelled | cancelled | OK |
+| Z1 | Limpieza: no quedan canchas ni tarifas TEST-API | 0 restos | 0 restos | OK |
+
+39/39 casos OK. Reservas creadas (quedan canceladas): 2.

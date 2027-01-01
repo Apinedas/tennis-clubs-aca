@@ -1,0 +1,169 @@
+# Newman contra la API local (uvicorn :8000, Supabase real)
+# Fecha: 2027-01-01
+# Comando: newman run postman/tennis-api.postman_collection.json -e <environment local con credenciales locales>
+# (ref del proyecto de Supabase enmascarado como <ref>; sin tokens ni credenciales)
+
+newman
+
+Academia de Tenis — API
+
+Folder 0. Autenticación
+Sub-folder Login (Supabase Auth)
+  POST https://<ref>.supabase.co/auth/v1/token?grant_type=password [200 OK, 3.16kB, 292ms]
+  Pass  Login correcto (200)
+  Pass  Devuelve access_token
+
+Folder 1. Salud
+Sub-folder GET /health
+  GET http://localhost:8000/health [200 OK, 154B, 19ms]
+  Pass  HTTP 200
+  Pass  status = ok
+  Pass  Responde en menos de 15 s (tolera arranque en frío)
+
+Folder 2. Canchas
+Sub-folder Listar canchas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 912B, 279ms]
+  Pass  HTTP 200
+  Pass  Es una lista
+
+Sub-folder Crear cancha
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [201 Created, 349B, 233ms]
+  Pass  HTTP 201
+  Pass  Cancha del club y con el nombre enviado
+
+Sub-folder Leer cancha por id
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/4797284c-b077-44f9-af95-444c3363f94e [200 OK, 344B, 252ms]
+  Pass  HTTP 200
+  Pass  Mismo id y nombre
+
+Sub-folder Editar cancha (PATCH parcial)
+  PATCH http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/4797284c-b077-44f9-af95-444c3363f94e [200 OK, 343B, 244ms]
+  Pass  HTTP 200
+  Pass  Cambia solo el campo enviado
+
+Sub-folder Cancha duplicada → 409
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [409 Conflict, 239B, 223ms]
+  Pass  HTTP 409
+  Pass  Formato único de error: error.code = conflict
+
+Sub-folder Cancha inválida → 400
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [400 Bad Request, 400B, 105ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+  Pass  Detalla los campos con error
+
+Sub-folder Id que no es UUID → 400
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/no-es-un-uuid [400 Bad Request, 335B, 104ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Cancha inexistente → 404
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/16008ba9-da83-4943-a6c4-5677bbc4cd18 [404 Not Found, 224B, 252ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Sub-folder Sin token → 401
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [401 Unauthorized, 269B, 2ms]
+  Pass  HTTP 401
+  Pass  Formato único de error: error.code = unauthorized
+  Pass  Cabecera WWW-Authenticate: Bearer
+
+Folder 3. Tarifas
+Sub-folder Crear tarifa
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [201 Created, 470B, 304ms]
+  Pass  HTTP 201
+  Pass  Asignada a la cancha; días normalizados y ordenados
+
+Sub-folder Leer tarifa por id
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/c7681fa0-43a6-4b02-9066-6f7e1c30afe9 [200 OK, 465B, 225ms]
+  Pass  HTTP 200
+  Pass  Horas en formato de la base
+
+Sub-folder Editar tarifa (PATCH parcial)
+  PATCH http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/c7681fa0-43a6-4b02-9066-6f7e1c30afe9 [200 OK, 465B, 321ms]
+  Pass  HTTP 200
+  Pass  Cambia el precio y conserva lo demás
+
+Sub-folder Tarifa con cancha y superficie a la vez → 400
+  PATCH http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/c7681fa0-43a6-4b02-9066-6f7e1c30afe9 [400 Bad Request, 275B, 249ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Tarifa con cancha inexistente → 400
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [400 Bad Request, 280B, 219ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Borrar cancha con tarifa asociada → 409
+  DELETE http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/4797284c-b077-44f9-af95-444c3363f94e [409 Conflict, 251B, 245ms]
+  Pass  HTTP 409
+  Pass  Formato único de error: error.code = conflict
+
+Sub-folder Borrar tarifa
+  DELETE http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/c7681fa0-43a6-4b02-9066-6f7e1c30afe9 [204 No Content, 95B, 254ms]
+  Pass  HTTP 204
+  Pass  Sin cuerpo
+
+Sub-folder Tarifa borrada → 404
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/c7681fa0-43a6-4b02-9066-6f7e1c30afe9 [404 Not Found, 224B, 223ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Folder 4. Mis reservas
+Sub-folder Mis reservas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/bookings/me [200 OK, 242B, 533ms]
+  Pass  HTTP 200
+  Pass  Trae items, policy y timezone
+
+Sub-folder Cancelar reserva inexistente → 404
+  POST http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/bookings/96118fb5-e4ea-4845-b9c1-90f616eb1827/cancel [404 Not Found, 225B, 282ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Folder 5. Limpieza
+Sub-folder Borrar la cancha creada
+  DELETE http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/4797284c-b077-44f9-af95-444c3363f94e [204 No Content, 95B, 206ms]
+  Pass  HTTP 204
+
+Sub-folder Cancha borrada → 404
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/4797284c-b077-44f9-af95-444c3363f94e [404 Not Found, 224B, 233ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Sub-folder Limpieza de residuos: tarifas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [200 OK, 1.35kB, 208ms]
+  Pass  Listado disponible
+
+Sub-folder Limpieza de residuos: canchas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 912B, 267ms]
+  Pass  Listado disponible
+
+Sub-folder Verificar: no quedan tarifas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [200 OK, 1.35kB, 209ms]
+  Pass  HTTP 200
+  Pass  No quedan tarifas TEST-API-PM-*
+
+Sub-folder Verificar: no quedan canchas
+  GET http://localhost:8000/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 912B, 220ms]
+  Pass  HTTP 200
+  Pass  No quedan canchas TEST-API-PM-*
+
+-------------------------------------------------------------------
+|                         |          executed |            failed |
+--------------------------+-------------------+--------------------
+|              iterations |                 1 |                 0 |
+--------------------------+-------------------+--------------------
+|                requests |                27 |                 0 |
+--------------------------+-------------------+--------------------
+|            test-scripts |                27 |                 0 |
+--------------------------+-------------------+--------------------
+|      prerequest-scripts |                 2 |                 0 |
+--------------------------+-------------------+--------------------
+|              assertions |                54 |                 0 |
+-------------------------------------------------------------------
+| total run duration: 6.5s                                        |
+-------------------------------------------------------------------
+| total data received: 9.86kB (approx)                            |
+-------------------------------------------------------------------
+| average response time: 229ms [min: 2ms, max: 533ms, s.d.: 95ms] |
+-------------------------------------------------------------------

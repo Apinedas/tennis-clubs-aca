@@ -1,0 +1,8 @@
+# npm test (pruebas unitarias de lib/)
+# Fecha: 2027-01-01
+# Comando: npm test
+# (ref del proyecto de Supabase enmascarado como <ref>; sin tokens ni credenciales)
+
+ℹ tests 85
+ℹ pass 85
+ℹ fail 0

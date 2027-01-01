@@ -1,0 +1,56 @@
+# PyTest con Supabase simulado
+# Fecha: 2027-01-01
+# Comando: cd api-service && .venv/bin/python -m pytest -v
+# (ref del proyecto de Supabase enmascarado como <ref>; sin tokens ni credenciales)
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/alejo/projects/tennis-clubs-aca/api-service/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/alejo/projects/tennis-clubs-aca/api-service
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.17.0
+collecting ... collected 37 items
+tests/test_api.py::test_health_sin_token PASSED
+tests/test_api.py::test_swagger_declara_esquema_bearer PASSED
+tests/test_api.py::test_401_sin_token PASSED
+tests/test_api.py::test_401_token_invalido PASSED
+tests/test_api.py::test_503_si_supabase_no_responde_no_es_401 PASSED
+tests/test_api.py::test_500_sin_detalles_internos PASSED
+tests/test_api.py::test_ruta_inexistente_usa_formato_unico PASSED
+tests/test_api.py::test_listar_canchas_solo_del_club PASSED
+tests/test_api.py::test_crear_cancha_201 PASSED
+tests/test_api.py::test_400_cancha_invalida PASSED
+tests/test_api.py::test_400_uuid_invalido_en_ruta PASSED
+tests/test_api.py::test_400_patch_vacio_y_null_en_campo_obligatorio PASSED
+tests/test_api.py::test_400_json_malformado PASSED
+tests/test_api.py::test_404_cancha_inexistente_y_de_otro_club PASSED
+tests/test_api.py::test_409_cancha_duplicada PASSED
+tests/test_api.py::test_403_alumno_no_puede_crear PASSED
+tests/test_api.py::test_403_patch_sin_permiso_afecta_0_filas_no_es_exito PASSED
+tests/test_api.py::test_403_delete_sin_permiso_afecta_0_filas_no_es_exito PASSED
+tests/test_api.py::test_patch_parcial_y_delete_204 PASSED
+tests/test_api.py::test_409_delete_cancha_con_tarifas PASSED
+tests/test_api.py::test_crear_tarifa_normaliza_dias PASSED
+tests/test_api.py::test_400_tarifa_horas_precio_y_asignacion PASSED
+tests/test_api.py::test_400_tarifa_con_cancha_de_otro_club_en_post PASSED
+tests/test_api.py::test_patch_tarifa_valida_el_resultado_final PASSED
+tests/test_api.py::test_listar_tarifas_con_service_de_cursos_y_torneos PASSED
+tests/test_api.py::test_editar_tarifa_de_curso_conserva_service PASSED
+tests/test_api.py::test_403_alumno_no_puede_editar_ni_borrar_tarifa PASSED
+tests/test_api.py::test_404_tarifa_inexistente PASSED
+tests/test_api.py::test_mis_reservas_une_canchas_y_clases_con_policy PASSED
+tests/test_api.py::test_cancelar_reserva_ok PASSED
+tests/test_api.py::test_cancelar_reserva_de_otro_club_da_404_y_no_llama_rpc PASSED
+tests/test_api.py::test_cancelar_reserva_invisible_da_404_sin_rpc PASSED
+tests/test_api.py::test_cancelar_respeta_self_cancel_allowed PASSED
+tests/test_api.py::test_cancelar_requiere_token PASSED
+tests/test_api.py::test_cors_solo_origenes_permitidos PASSED
+tests/test_api.py::test_la_api_ignora_la_secret_key_aunque_este_en_el_entorno PASSED
+tests/test_api.py::test_500_lleva_cabeceras_cors PASSED
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/alejo/projects/tennis-clubs-aca/api-service/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 37 passed, 1 warning in 0.96s =========================

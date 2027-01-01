@@ -1,0 +1,169 @@
+# Newman contra la API desplegada en Cloud Run (Supabase real)
+# Fecha: 2027-01-01
+# Comando: newman run postman/tennis-api.postman_collection.json -e <environment nube con credenciales locales>
+# (ref del proyecto de Supabase enmascarado como <ref>; sin tokens ni credenciales)
+
+newman
+
+Academia de Tenis — API
+
+Folder 0. Autenticación
+Sub-folder Login (Supabase Auth)
+  POST https://<ref>.supabase.co/auth/v1/token?grant_type=password [200 OK, 3.16kB, 271ms]
+  Pass  Login correcto (200)
+  Pass  Devuelve access_token
+
+Folder 1. Salud
+Sub-folder GET /health
+  GET https://tennis-api-404405927970.us-central1.run.app/health [200 OK, 280B, 210ms]
+  Pass  HTTP 200
+  Pass  status = ok
+  Pass  Responde en menos de 15 s (tolera arranque en frío)
+
+Folder 2. Canchas
+Sub-folder Listar canchas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 1.03kB, 346ms]
+  Pass  HTTP 200
+  Pass  Es una lista
+
+Sub-folder Crear cancha
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [201 Created, 471B, 304ms]
+  Pass  HTTP 201
+  Pass  Cancha del club y con el nombre enviado
+
+Sub-folder Leer cancha por id
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/22a4d057-43d2-4365-b02b-1c65537f2cf1 [200 OK, 466B, 266ms]
+  Pass  HTTP 200
+  Pass  Mismo id y nombre
+
+Sub-folder Editar cancha (PATCH parcial)
+  PATCH https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/22a4d057-43d2-4365-b02b-1c65537f2cf1 [200 OK, 465B, 286ms]
+  Pass  HTTP 200
+  Pass  Cambia solo el campo enviado
+
+Sub-folder Cancha duplicada → 409
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [409 Conflict, 361B, 286ms]
+  Pass  HTTP 409
+  Pass  Formato único de error: error.code = conflict
+
+Sub-folder Cancha inválida → 400
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [400 Bad Request, 522B, 199ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+  Pass  Detalla los campos con error
+
+Sub-folder Id que no es UUID → 400
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/no-es-un-uuid [400 Bad Request, 457B, 182ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Cancha inexistente → 404
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/d7b1c79c-add3-4c91-bd26-0f0ed8880fb0 [404 Not Found, 346B, 348ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Sub-folder Sin token → 401
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [401 Unauthorized, 391B, 124ms]
+  Pass  HTTP 401
+  Pass  Formato único de error: error.code = unauthorized
+  Pass  Cabecera WWW-Authenticate: Bearer
+
+Folder 3. Tarifas
+Sub-folder Crear tarifa
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [201 Created, 592B, 419ms]
+  Pass  HTTP 201
+  Pass  Asignada a la cancha; días normalizados y ordenados
+
+Sub-folder Leer tarifa por id
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/047ce28c-0b74-4168-b499-cbd813a33165 [200 OK, 587B, 284ms]
+  Pass  HTTP 200
+  Pass  Horas en formato de la base
+
+Sub-folder Editar tarifa (PATCH parcial)
+  PATCH https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/047ce28c-0b74-4168-b499-cbd813a33165 [200 OK, 587B, 346ms]
+  Pass  HTTP 200
+  Pass  Cambia el precio y conserva lo demás
+
+Sub-folder Tarifa con cancha y superficie a la vez → 400
+  PATCH https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/047ce28c-0b74-4168-b499-cbd813a33165 [400 Bad Request, 397B, 258ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Tarifa con cancha inexistente → 400
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [400 Bad Request, 402B, 251ms]
+  Pass  HTTP 400
+  Pass  Formato único de error: error.code = validation_error
+
+Sub-folder Borrar cancha con tarifa asociada → 409
+  DELETE https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/22a4d057-43d2-4365-b02b-1c65537f2cf1 [409 Conflict, 373B, 285ms]
+  Pass  HTTP 409
+  Pass  Formato único de error: error.code = conflict
+
+Sub-folder Borrar tarifa
+  DELETE https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/047ce28c-0b74-4168-b499-cbd813a33165 [204 No Content, 242B, 248ms]
+  Pass  HTTP 204
+  Pass  Sin cuerpo
+
+Sub-folder Tarifa borrada → 404
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates/047ce28c-0b74-4168-b499-cbd813a33165 [404 Not Found, 346B, 242ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Folder 4. Mis reservas
+Sub-folder Mis reservas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/bookings/me [200 OK, 364B, 388ms]
+  Pass  HTTP 200
+  Pass  Trae items, policy y timezone
+
+Sub-folder Cancelar reserva inexistente → 404
+  POST https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/bookings/c85eb429-671b-4224-a0f3-ccff49981a93/cancel [404 Not Found, 347B, 247ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Folder 5. Limpieza
+Sub-folder Borrar la cancha creada
+  DELETE https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/22a4d057-43d2-4365-b02b-1c65537f2cf1 [204 No Content, 242B, 290ms]
+  Pass  HTTP 204
+
+Sub-folder Cancha borrada → 404
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts/22a4d057-43d2-4365-b02b-1c65537f2cf1 [404 Not Found, 346B, 291ms]
+  Pass  HTTP 404
+  Pass  Formato único de error: error.code = not_found
+
+Sub-folder Limpieza de residuos: tarifas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [200 OK, 1.47kB, 242ms]
+  Pass  Listado disponible
+
+Sub-folder Limpieza de residuos: canchas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 1.03kB, 286ms]
+  Pass  Listado disponible
+
+Sub-folder Verificar: no quedan tarifas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/rates [200 OK, 1.47kB, -2656000µs]
+  Pass  HTTP 200
+  Pass  No quedan tarifas TEST-API-PM-*
+
+Sub-folder Verificar: no quedan canchas
+  GET https://tennis-api-404405927970.us-central1.run.app/api/v1/clubs/0c346b14-afdb-4162-81b8-66354fb52e4c/courts [200 OK, 1.03kB, 244ms]
+  Pass  HTTP 200
+  Pass  No quedan canchas TEST-API-PM-*
+
+---------------------------------------------------------------------------
+|                         |              executed |                failed |
+--------------------------+-----------------------+------------------------
+|              iterations |                     1 |                     0 |
+--------------------------+-----------------------+------------------------
+|                requests |                    27 |                     0 |
+--------------------------+-----------------------+------------------------
+|            test-scripts |                    27 |                     0 |
+--------------------------+-----------------------+------------------------
+|      prerequest-scripts |                     2 |                     0 |
+--------------------------+-----------------------+------------------------
+|              assertions |                    54 |                     0 |
+---------------------------------------------------------------------------
+| total run duration: 4.8s                                                |
+---------------------------------------------------------------------------
+| total data received: 9.86kB (approx)                                    |
+---------------------------------------------------------------------------
+| average response time: 166ms [min: -2656000µs, max: 419ms, s.d.: 556ms] |
+---------------------------------------------------------------------------
